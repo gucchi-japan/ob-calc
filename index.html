@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>産科計算ツール</title>
+<meta name="description" content="産婦人科で使う臨床計算ツール。分娩予定日と妊娠週数の計算、BMI計算、妊娠糖尿病（GDM）の三半期別カロリー計算、推定胎児体重（EFW）計算ができる。日本のガイドラインに基づく。OB/GYN clinical calculator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  /* Calm clinical blue palette */
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-alt: #edf2f7;
+  --border: #d4dce8;
+  --text: #1a2332;
+  --text-secondary: #5a6a7e;
+  --accent: #2563a0;
+  --accent-light: #e8f0fa;
+  --accent-dark: #1a4670;
+  --success: #0f7b5f;
+  --success-bg: #ecf8f4;
+  --warning: #b45309;
+  --warning-bg: #fef9ec;
+  --danger: #c0392b;
+  --danger-bg: #fdf0ef;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(26,35,50,.08), 0 4px 12px rgba(26,35,50,.04);
+  --font-body: 'Noto Sans JP', 'Inter', system-ui, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1419;
+    --surface: #1a2129;
+    --surface-alt: #232d38;
+    --border: #3a4857;
+    --text: #e4e9ef;
+    --text-secondary: #8d9bb0;
+    --accent: #5ba3e0;
+    --accent-light: #1a2d42;
+    --accent-dark: #8dc4f0;
+    --success: #34d399;
+    --success-bg: #0d2a22;
+    --warning: #f59e0b;
+    --warning-bg: #2a2008;
+    --danger: #ef5350;
+    --danger-bg: #2a1210;
+    --shadow: 0 1px 3px rgba(0,0,0,.3), 0 4px 12px rgba(0,0,0,.2);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1419;
+  --surface: #1a2129;
+  --surface-alt: #232d38;
+  --border: #3a4857;
+  --text: #e4e9ef;
+  --text-secondary: #8d9bb0;
+  --accent: #5ba3e0;
+  --accent-light: #1a2d42;
+  --accent-dark: #8dc4f0;
+  --success: #34d399;
+  --success-bg: #0d2a22;
+  --warning: #f59e0b;
+  --warning-bg: #2a2008;
+  --danger: #ef5350;
+  --danger-bg: #2a1210;
+  --shadow: 0 1px 3px rgba(0,0,0,.3), 0 4px 12px rgba(0,0,0,.2);
+  color-scheme: dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font:400 15px/1.6 var(--font-body);
+  padding:0;
+}
+</style>
+
+<!-- Header -->
+<style>
+.header{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:20px 24px;text-align:center;
+}
+.header h1{font-size:20px;font-weight:700;letter-spacing:.02em;color:var(--accent)}
+.header p{font-size:12px;color:var(--text-secondary);margin-top:2px}
+</style>
+<header class="header">
+  <h1>産科計算ツール</h1>
+  <p>OB/GYN Clinical Calculator</p>
+</header>
+
+<!-- Tab navigation -->
+<style>
+.tabs{
+  display:flex;gap:0;background:var(--surface);
+  border-bottom:2px solid var(--border);
+  padding:0 16px;overflow-x:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.tab{
+  flex:1;min-width:0;
+  padding:12px 8px 10px;
+  font:500 13px/1.3 var(--font-body);
+  text-align:center;cursor:pointer;
+  border:none;background:none;color:var(--text-secondary);
+  border-bottom:2px solid transparent;
+  margin-bottom:-2px;
+  transition:color .2s,border-color .2s;
+  white-space:nowrap;
+}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.tab-icon{display:block;font-size:20px;margin-bottom:2px}
+</style>
+<nav class="tabs" role="tablist">
+  <button class="tab active" role="tab" data-tab="edd" aria-selected="true">
+    <span class="tab-icon">📅</span>予定日・週数
+  </button>
+  <button class="tab" role="tab" data-tab="bmi" aria-selected="false">
+    <span class="tab-icon">⚖️</span>BMI
+  </button>
+  <button class="tab" role="tab" data-tab="gdm" aria-selected="false">
+    <span class="tab-icon">🍽️</span>GDMカロリー
+  </button>
+  <button class="tab" role="tab" data-tab="efw" aria-selected="false">
+    <span class="tab-icon">👶</span>推定胎児体重
+  </button>
+</nav>
+
+<!-- Main content area -->
+<style>
+.main{padding:20px 16px 100px;max-width:540px;margin:0 auto}
+.panel{display:none} .panel.active{display:block}
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:20px;
+  box-shadow:var(--shadow);margin-bottom:16px;
+}
+.card-title{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:6px}
+.field{margin-bottom:14px}
+.field:last-child{margin-bottom:0}
+label{display:block;font-size:13px;font-weight:500;color:var(--text-secondary);margin-bottom:4px}
+input[type="date"],input[type="number"],select{
+  width:100%;padding:10px 12px;
+  font:500 15px/1.4 var(--font-body);
+  color:var(--text);
+  background:var(--surface-alt);
+  border:1px solid var(--border);
+  border-radius:8px;
+  transition:border-color .2s;
+}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235a6a7e' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+.btn{
+  display:block;width:100%;padding:12px;
+  font:600 15px/1 var(--font-body);
+  color:#fff;background:var(--accent);
+  border:none;border-radius:8px;cursor:pointer;
+  transition:background .2s;
+  margin-top:16px;
+}
+.btn:hover{background:var(--accent-dark)}
+.result-box{
+  background:var(--accent-light);
+  border:1px solid var(--accent);
+  border-radius:var(--radius);
+  padding:16px 18px;margin-top:16px;
+}
+.result-box h3{font-size:12px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
+.result-row{
+  display:flex;justify-content:space-between;align-items:baseline;
+  padding:6px 0;border-bottom:1px solid var(--border);
+}
+.result-row:last-child{border-bottom:none}
+.result-label{font-size:14px;color:var(--text-secondary)}
+.result-value{font:700 17px/1.3 var(--font-body);color:var(--text);font-variant-numeric:tabular-nums}
+.result-value.large{font-size:22px;color:var(--accent)}
+.badge{
+  display:inline-block;padding:3px 10px;border-radius:99px;
+  font-size:12px;font-weight:600;
+}
+.badge-success{background:var(--success-bg);color:var(--success)}
+.badge-warning{background:var(--warning-bg);color:var(--warning)}
+.badge-danger{background:var(--danger-bg);color:var(--danger)}
+.note{
+  font-size:12px;color:var(--text-secondary);
+  margin-top:12px;padding:10px 12px;
+  background:var(--surface-alt);
+  border-radius:8px;line-height:1.6;
+}
+.note strong{color:var(--text);font-weight:600}
+.trimester-cards{display:grid;gap:12px;margin-top:16px}
+.tri-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:16px;
+  box-shadow:var(--shadow);
+  position:relative;overflow:hidden;
+}
+.tri-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+}
+.tri-card.t1::before{background:#60a5fa}
+.tri-card.t2::before{background:#f59e0b}
+.tri-card.t3::before{background:#ef5350}
+.tri-card.current{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),var(--shadow)}
+.tri-card.current .tri-header::after{content:'◀ 現在';font-size:11px;font-weight:600;color:var(--accent);margin-left:8px}
+.tri-card.dimmed{opacity:.45}
+.tri-header{font-size:14px;font-weight:700;margin-bottom:8px}
+.tri-cal{font:700 28px/1.2 var(--font-body);color:var(--accent);font-variant-numeric:tabular-nums}
+.tri-detail{font-size:13px;color:var(--text-secondary);margin-top:6px;line-height:1.5}
+.tri-split{display:flex;gap:6px;margin-top:8px;font-size:12px;color:var(--text-secondary)}
+.tri-split span{flex:1;background:var(--surface-alt);padding:6px 8px;border-radius:6px;text-align:center;line-height:1.3}
+.tri-split b{display:block;font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.inline-fields{display:flex;gap:10px}
+.inline-fields .field{flex:1;min-width:0}
+@media(max-width:400px){
+  .inline-fields{flex-direction:column;gap:14px}
+  .tri-cal{font-size:24px}
+}
+</style>
+<main class="main">
+
+  <!-- Panel 1: EDD / Gestational Age -->
+  <div class="panel active" id="panel-edd">
+    <div class="card">
+      <div class="card-title">📅 分娩予定日・妊娠週数</div>
+      <div class="field">
+        <label for="lmp">最終月経開始日</label>
+        <input type="date" id="lmp">
+      </div>
+      <button class="btn" onclick="calcEDD()">計算する</button>
+      <div id="edd-result"></div>
+    </div>
+    <div class="note">
+      <strong>Naegele概算法</strong>に基づく計算です（最終月経 + 280日）。超音波検査による修正が推奨されます。
+    </div>
+  </div>
+
+  <!-- Panel 2: BMI -->
+  <div class="panel" id="panel-bmi">
+    <div class="card">
+      <div class="card-title">⚖️ BMI・標準体重</div>
+      <div class="inline-fields">
+        <div class="field">
+          <label for="height">身長 (cm)</label>
+          <input type="number" id="height" step="0.1" placeholder="160">
+        </div>
+        <div class="field">
+          <label for="weight">体重 (kg)</label>
+          <input type="number" id="weight" step="0.1" placeholder="55">
+        </div>
+      </div>
+      <button class="btn" onclick="calcBMI()">計算する</button>
+      <div id="bmi-result"></div>
+    </div>
+    <div class="note">
+      <strong>標準体重</strong> = 身長(m)² × 22<br>
+      <strong>BMI分類</strong>：&lt;18.5 低体重 / 18.5–24.9 普通体重 / 25–29.9 肥満(1度) / 30–34.9 肥満(2度) / 35–39.9 肥満(3度) / ≥40 肥満(4度)
+    </div>
+  </div>
+
+  <!-- Panel 3: GDM Calorie -->
+  <div class="panel" id="panel-gdm">
+    <div class="card">
+      <div class="card-title">🍽️ 妊娠糖尿病 カロリー計算</div>
+      <div class="inline-fields">
+        <div class="field">
+          <label for="gdm-height">身長 (cm)</label>
+          <input type="number" id="gdm-height" step="0.1" placeholder="160">
+        </div>
+        <div class="field">
+          <label for="gdm-weight">妊娠前体重 (kg)</label>
+          <input type="number" id="gdm-weight" step="0.1" placeholder="55">
+        </div>
+      </div>
+      <div class="inline-fields">
+        <div class="field">
+          <label for="gdm-weeks">妊娠週数（週）</label>
+          <input type="number" id="gdm-weeks" min="0" max="42" step="1" placeholder="28">
+        </div>
+        <div class="field">
+          <label for="gdm-days">日</label>
+          <input type="number" id="gdm-days" min="0" max="6" step="1" placeholder="0">
+        </div>
+      </div>
+      <div class="field">
+        <label for="activity">身体活動量</label>
+        <select id="activity">
+          <option value="25">軽い労作（デスクワーク中心）：25 kcal/kg</option>
+          <option value="30" selected>普通の労作（立ち仕事など）：30 kcal/kg</option>
+          <option value="35">重い労作（力仕事など）：35 kcal/kg</option>
+        </select>
+      </div>
+      <button class="btn" onclick="calcGDM()">計算する</button>
+      <div id="gdm-result"></div>
+    </div>
+    <div class="note">
+      <strong>計算根拠</strong><br>
+      基礎エネルギー = 標準体重(kg) × 身体活動量(kcal/kg)<br>
+      非肥満（BMI&lt;25）の付加量：初期 +50 / 中期 +250 / 後期 +450 kcal<br>
+      肥満（BMI≥25）：一般に付加量は加えない<br>
+      <span style="margin-top:4px;display:block">参考：糖尿病治療ガイド 2022-2023、日本人の食事摂取基準（2020年版/2025年版）</span>
+    </div>
+    <div class="note" style="margin-top:8px">
+      <strong>⚠️ 注意</strong>：本ツールは参考値です。個々の患者の状態に応じて主治医・管理栄養士が調整してください。分割食（1日6回）が推奨されます。
+    </div>
+  </div>
+
+  <!-- Panel 4: EFW -->
+  <div class="panel" id="panel-efw">
+    <div class="card">
+      <div class="card-title">👶 推定胎児体重（EFW）</div>
+      <div class="field">
+        <label for="efw-formula">計算式の選択</label>
+        <select id="efw-formula" onchange="toggleEfwFields()">
+          <option value="1" selected>① 標準式（BPD・AC・FL）— 日本超音波医学会推奨</option>
+          <option value="2">② APTD・TTD式（BPD・APTD・TTD・FL）</option>
+        </select>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;padding:8px 10px;background:var(--surface-alt);border-radius:6px">※ エコー写真の値（mm）をそのまま入力してください。自動でcmに換算して計算します。</div>
+      <div class="inline-fields">
+        <div class="field">
+          <label for="efw-bpd">BPD (mm)</label>
+          <input type="number" id="efw-bpd" step="0.1" placeholder="85.0">
+        </div>
+        <div class="field">
+          <label for="efw-fl">FL (mm)</label>
+          <input type="number" id="efw-fl" step="0.1" placeholder="60.0">
+        </div>
+      </div>
+      <div id="efw-ac-field" class="field">
+        <label for="efw-ac">AC (mm)</label>
+        <input type="number" id="efw-ac" step="0.1" placeholder="280.0">
+      </div>
+      <div id="efw-aptd-ttd-fields" style="display:none">
+        <div class="inline-fields">
+          <div class="field">
+            <label for="efw-aptd">APTD (mm)</label>
+            <input type="number" id="efw-aptd" step="0.1" placeholder="85.0">
+          </div>
+          <div class="field">
+            <label for="efw-ttd">TTD (mm)</label>
+            <input type="number" id="efw-ttd" step="0.1" placeholder="90.0">
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="efw-ga">妊娠週数（任意：パーセンタイル表示用）</label>
+        <div class="inline-fields">
+          <div class="field">
+            <input type="number" id="efw-ga-weeks" min="18" max="42" step="1" placeholder="週">
+          </div>
+          <div class="field">
+            <input type="number" id="efw-ga-days" min="0" max="6" step="1" placeholder="日">
+          </div>
+        </div>
+      </div>
+      <button class="btn" onclick="calcEFW()">計算する</button>
+      <div id="efw-result"></div>
+    </div>
+    <div class="note">
+      <strong>計算式</strong><br>
+      ① 標準式（日本超音波医学会）：<br>
+      　EFW (g) = 1.07 × BPD³ + 0.30 × AC² × FL<br>
+      ② APTD・TTD式：<br>
+      　EFW (g) = 1.07 × BPD³ + 3.42 × APTD × TTD × FL<br>
+      <span style="margin-top:4px;display:block">BPD：児頭大横径、AC：腹部周囲長、FL：大腿骨長<br>APTD：体幹前後径、TTD：体幹横径</span>
+    </div>
+    <div class="note" style="margin-top:8px">
+      <strong>⚠️ 注意</strong>：推定値には ±10〜15% の誤差があります。臨床判断は総合的に行ってください。
+    </div>
+  </div>
+</main>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected','false'); });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    tab.setAttribute('aria-selected','true');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// Set default LMP date to ~10 weeks ago
+const today = new Date();
+const tenWeeksAgo = new Date(today);
+tenWeeksAgo.setDate(today.getDate() - 70);
+document.getElementById('lmp').value = tenWeeksAgo.toISOString().split('T')[0];
+
+// --- EDD Calculator ---
+function calcEDD() {
+  const lmpInput = document.getElementById('lmp').value;
+  if (!lmpInput) return;
+  const lmp = new Date(lmpInput + 'T00:00:00');
+  const edd = new Date(lmp);
+  edd.setDate(edd.getDate() + 280);
+
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  const diffMs = now - lmp;
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffDays < 0) {
+    document.getElementById('edd-result').innerHTML =
+      '<div class="result-box"><h3>エラー</h3><p style="color:var(--danger)">最終月経開始日が未来の日付です。</p></div>';
+    return;
+  }
+
+  const weeks = Math.floor(diffDays / 7);
+  const days = diffDays % 7;
+
+  // Trimester
+  let trimester = '';
+  let trimesterBadge = '';
+  if (weeks < 14) { trimester = '第1三半期（初期）'; trimesterBadge = '<span class="badge badge-success">初期</span>'; }
+  else if (weeks < 28) { trimester = '第2三半期（中期）'; trimesterBadge = '<span class="badge badge-warning">中期</span>'; }
+  else if (weeks <= 42) { trimester = '第3三半期（後期）'; trimesterBadge = '<span class="badge badge-danger">後期</span>'; }
+  else { trimester = '予定日超過'; trimesterBadge = '<span class="badge badge-danger">超過</span>'; }
+
+  // Remaining days
+  const remainDays = Math.floor((edd - now) / 86400000);
+  const remainWeeks = Math.floor(remainDays / 7);
+  const remainD = remainDays % 7;
+
+  const eddStr = `${edd.getFullYear()}年${edd.getMonth()+1}月${edd.getDate()}日`;
+
+  let html = `<div class="result-box">
+    <h3>計算結果</h3>
+    <div class="result-row">
+      <span class="result-label">分娩予定日</span>
+      <span class="result-value large">${eddStr}</span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">妊娠週数</span>
+      <span class="result-value">${weeks}週${days}日</span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">時期</span>
+      <span class="result-value">${trimesterBadge}</span>
+    </div>`;
+  if (remainDays > 0) {
+    html += `<div class="result-row">
+      <span class="result-label">予定日まで</span>
+      <span class="result-value">あと ${remainWeeks}週${remainD}日（${remainDays}日）</span>
+    </div>`;
+  }
+  html += '</div>';
+  document.getElementById('edd-result').innerHTML = html;
+}
+
+// --- BMI Calculator ---
+function calcBMI() {
+  const h = parseFloat(document.getElementById('height').value);
+  const w = parseFloat(document.getElementById('weight').value);
+  if (!h || !w || h <= 0 || w <= 0) return;
+
+  const hm = h / 100;
+  const bmi = w / (hm * hm);
+  const ibw = hm * hm * 22;
+
+  let category = '', badgeClass = '';
+  if (bmi < 18.5) { category = '低体重'; badgeClass = 'badge-warning'; }
+  else if (bmi < 25) { category = '普通体重'; badgeClass = 'badge-success'; }
+  else if (bmi < 30) { category = '肥満(1度)'; badgeClass = 'badge-warning'; }
+  else if (bmi < 35) { category = '肥満(2度)'; badgeClass = 'badge-danger'; }
+  else if (bmi < 40) { category = '肥満(3度)'; badgeClass = 'badge-danger'; }
+  else { category = '肥満(4度)'; badgeClass = 'badge-danger'; }
+
+  // Weight gain recommendation (2021 revised)
+  let gain = '';
+  if (bmi < 18.5) gain = '12〜15 kg';
+  else if (bmi < 25) gain = '10〜13 kg';
+  else if (bmi < 30) gain = '7〜10 kg';
+  else gain = '個別対応（上限5kg目安）';
+
+  document.getElementById('bmi-result').innerHTML = `<div class="result-box">
+    <h3>計算結果</h3>
+    <div class="result-row">
+      <span class="result-label">BMI</span>
+      <span class="result-value large">${bmi.toFixed(1)}</span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">判定</span>
+      <span class="result-value"><span class="badge ${badgeClass}">${category}</span></span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">標準体重</span>
+      <span class="result-value">${ibw.toFixed(1)} kg</span>
+    </div>
+    <div class="result-row">
+      <span class="result-label">妊娠中の推奨体重増加量</span>
+      <span class="result-value">${gain}</span>
+    </div>
+  </div>`;
+}
+
+// --- GDM Calorie Calculator ---
+function calcGDM() {
+  const h = parseFloat(document.getElementById('gdm-height').value);
+  const w = parseFloat(document.getElementById('gdm-weight').value);
+  const actFactor = parseFloat(document.getElementById('activity').value);
+  const weeksVal = document.getElementById('gdm-weeks').value;
+  const daysVal = document.getElementById('gdm-days').value;
+  if (!h || !w || h <= 0 || w <= 0) return;
+  if (weeksVal === '' || weeksVal === null) {
+    document.getElementById('gdm-result').innerHTML =
+      '<div class="result-box"><h3>エラー</h3><p style="color:var(--danger)">妊娠週数を入力してください。</p></div>';
+    return;
+  }
+
+  const weeks = parseInt(weeksVal, 10);
+  const days = parseInt(daysVal || '0', 10);
+
+  // Determine trimester
+  let trimester, trimesterLabel, trimesterBadge;
+  if (weeks < 14) {
+    trimester = 1; trimesterLabel = '第1三半期（初期）';
+    trimesterBadge = '<span class="badge badge-success">初期</span>';
+  } else if (weeks < 28) {
+    trimester = 2; trimesterLabel = '第2三半期（中期）';
+    trimesterBadge = '<span class="badge badge-warning">中期</span>';
+  } else {
+    trimester = 3; trimesterLabel = '第3三半期（後期）';
+    trimesterBadge = '<span class="badge badge-danger">後期</span>';
+  }
+
+  const hm = h / 100;
+  const bmi = w / (hm * hm);
+  const ibw = hm * hm * 22;
+  const baseCal = Math.round(ibw * actFactor);
+  const isObese = bmi >= 25;
+
+  const t1add = isObese ? 0 : 50;
+  const t2add = isObese ? 0 : 250;
+  const t3add = isObese ? 0 : 450;
+
+  const t1cal = baseCal + t1add;
+  const t2cal = baseCal + t2add;
+  const t3cal = baseCal + t3add;
+
+  const currentCal = trimester === 1 ? t1cal : trimester === 2 ? t2cal : t3cal;
+  const currentAdd = trimester === 1 ? t1add : trimester === 2 ? t2add : t3add;
+
+  function macros(kcal) {
+    return {
+      carb: Math.round(kcal * 0.42 / 4),
+      prot: Math.round(kcal * 0.22 / 4),
+      fat: Math.round(kcal * 0.36 / 9)
+    };
+  }
+
+  const mc = macros(currentCal);
+  const m1 = macros(t1cal), m2 = macros(t2cal), m3 = macros(t3cal);
+
+  const obeseNote = isObese
+    ? '<div style="margin-top:8px;padding:8px 10px;background:var(--warning-bg);border-radius:6px;font-size:12px;color:var(--warning)">⚠️ BMI ≥ 25 のため、妊娠期の付加量は加算していません</div>'
+    : '';
+
+  // Meal split for 6 meals (分割食)
+  const bkf = Math.round(currentCal * 0.125);
+  const snk1 = Math.round(currentCal * 0.08);
+  const lnch = Math.round(currentCal * 0.30);
+  const snk2 = Math.round(currentCal * 0.08);
+  const dnr = Math.round(currentCal * 0.33);
+  const snk3 = currentCal - bkf - snk1 - lnch - snk2 - dnr;
+
+  function cls(t) { return t === trimester ? 'current' : 'dimmed'; }
+
+  document.getElementById('gdm-result').innerHTML = `
+    <div class="result-box" style="margin-bottom:4px">
+      <h3>基本情報</h3>
+      <div class="result-row">
+        <span class="result-label">妊娠週数</span>
+        <span class="result-value">${weeks}週${days}日 ${trimesterBadge}</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">妊娠前BMI</span>
+        <span class="result-value">${bmi.toFixed(1)} <span class="badge ${isObese?'badge-warning':'badge-success'}">${isObese?'肥満':'非肥満'}</span></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">標準体重</span>
+        <span class="result-value">${ibw.toFixed(1)} kg</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">基礎エネルギー</span>
+        <span class="result-value">${baseCal} kcal/日</span>
+      </div>
+      ${obeseNote}
+    </div>
+    <div class="result-box" style="margin-bottom:4px;border-color:var(--accent);background:var(--accent-light)">
+      <h3>現在の推奨エネルギー（${trimesterLabel}）</h3>
+      <div style="text-align:center;padding:8px 0">
+        <div style="font:700 36px/1.2 var(--font-body);color:var(--accent);font-variant-numeric:tabular-nums">${currentCal} <span style="font-size:16px;font-weight:500">kcal/日</span></div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-top:4px">${baseCal} ${currentAdd > 0 ? '+ '+currentAdd+' (付加量)' : '(付加なし)'}</div>
+      </div>
+      <div class="tri-split">
+        <span>糖質<b>${mc.carb}g</b></span>
+        <span>蛋白質<b>${mc.prot}g</b></span>
+        <span>脂質<b>${mc.fat}g</b></span>
+      </div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:12px;color:var(--text-secondary)">
+        <strong style="color:var(--text)">分割食（6回）の目安</strong>
+        <div class="tri-split" style="margin-top:6px;flex-wrap:wrap">
+          <span>朝食<b>${bkf}</b></span>
+          <span>間食①<b>${snk1}</b></span>
+          <span>昼食<b>${lnch}</b></span>
+          <span>間食②<b>${snk2}</b></span>
+          <span>夕食<b>${dnr}</b></span>
+          <span>間食③<b>${snk3}</b></span>
+        </div>
+      </div>
+    </div>
+    <div style="font-size:13px;font-weight:600;color:var(--text-secondary);margin:16px 0 8px">全三半期の比較</div>
+    <div class="trimester-cards">
+      <div class="tri-card t1 ${cls(1)}">
+        <div class="tri-header">第1三半期（初期：〜13週6日）</div>
+        <div class="tri-cal">${t1cal} <span style="font-size:14px;font-weight:500">kcal/日</span></div>
+        <div class="tri-detail">${baseCal} ${t1add > 0 ? '+ '+t1add : '(付加なし)'}</div>
+        <div class="tri-split">
+          <span>糖質<b>${m1.carb}g</b></span>
+          <span>蛋白質<b>${m1.prot}g</b></span>
+          <span>脂質<b>${m1.fat}g</b></span>
+        </div>
+      </div>
+      <div class="tri-card t2 ${cls(2)}">
+        <div class="tri-header">第2三半期（中期：14週〜27週6日）</div>
+        <div class="tri-cal">${t2cal} <span style="font-size:14px;font-weight:500">kcal/日</span></div>
+        <div class="tri-detail">${baseCal} ${t2add > 0 ? '+ '+t2add : '(付加なし)'}</div>
+        <div class="tri-split">
+          <span>糖質<b>${m2.carb}g</b></span>
+          <span>蛋白質<b>${m2.prot}g</b></span>
+          <span>脂質<b>${m2.fat}g</b></span>
+        </div>
+      </div>
+      <div class="tri-card t3 ${cls(3)}">
+        <div class="tri-header">第3三半期（後期：28週0日〜）</div>
+        <div class="tri-cal">${t3cal} <span style="font-size:14px;font-weight:500">kcal/日</span></div>
+        <div class="tri-detail">${baseCal} ${t3add > 0 ? '+ '+t3add : '(付加なし)'}</div>
+        <div class="tri-split">
+          <span>糖質<b>${m3.carb}g</b></span>
+          <span>蛋白質<b>${m3.prot}g</b></span>
+          <span>脂質<b>${m3.fat}g</b></span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px;padding:10px 12px;background:var(--surface-alt);border-radius:8px;font-size:12px;color:var(--text-secondary);line-height:1.6">
+      <strong style="color:var(--text)">栄養素比率目安</strong>：糖質 約42% / 蛋白質 約22% / 脂質 約36%<br>
+      <strong style="color:var(--text)">血糖管理目標</strong>：空腹時 &lt;95 mg/dL｜食後1h &lt;140 mg/dL｜食後2h &lt;120 mg/dL
+    </div>`;
+}
+
+// --- EFW Calculator ---
+function toggleEfwFields() {
+  const f = document.getElementById('efw-formula').value;
+  document.getElementById('efw-ac-field').style.display = f === '1' ? '' : 'none';
+  document.getElementById('efw-aptd-ttd-fields').style.display = f === '2' ? '' : 'none';
+}
+
+// Reference EFW by gestational age (weeks) — 50th percentile (approximate, Japanese data)
+const efwRef50 = {
+  18:187,19:247,20:313,21:387,22:469,23:560,24:660,25:771,26:892,27:1023,
+  28:1163,29:1313,30:1470,31:1635,32:1805,33:1980,34:2156,35:2333,36:2507,
+  37:2676,38:2838,39:2989,40:3125,41:3244,42:3341
+};
+const efwRefSD = {
+  18:36,19:44,20:53,21:63,22:75,23:88,24:103,25:119,26:136,27:155,
+  28:175,29:196,30:218,31:241,32:264,33:287,34:310,35:332,36:352,
+  37:370,38:386,39:399,40:410,41:418,42:423
+};
+
+function calcEFW() {
+  const formula = document.getElementById('efw-formula').value;
+  const bpdMm = parseFloat(document.getElementById('efw-bpd').value);
+  const flMm = parseFloat(document.getElementById('efw-fl').value);
+
+  if (!bpdMm || !flMm || bpdMm <= 0 || flMm <= 0) {
+    document.getElementById('efw-result').innerHTML =
+      '<div class="result-box"><h3>エラー</h3><p style="color:var(--danger)">BPDとFLを入力してください。</p></div>';
+    return;
+  }
+
+  const bpd = bpdMm / 10;
+  const fl = flMm / 10;
+  let efw, formulaStr, params;
+
+  if (formula === '1') {
+    const acMm = parseFloat(document.getElementById('efw-ac').value);
+    if (!acMm || acMm <= 0) {
+      document.getElementById('efw-result').innerHTML =
+        '<div class="result-box"><h3>エラー</h3><p style="color:var(--danger)">ACを入力してください。</p></div>';
+      return;
+    }
+    const ac = acMm / 10;
+    efw = 1.07 * Math.pow(bpd, 3) + 0.30 * Math.pow(ac, 2) * fl;
+    formulaStr = '① 標準式（日本超音波医学会推奨）';
+    params = `BPD ${bpd.toFixed(1)}cm × AC ${ac.toFixed(1)}cm × FL ${fl.toFixed(1)}cm`;
+  } else {
+    const aptdMm = parseFloat(document.getElementById('efw-aptd').value);
+    const ttdMm = parseFloat(document.getElementById('efw-ttd').value);
+    if (!aptdMm || !ttdMm || aptdMm <= 0 || ttdMm <= 0) {
+      document.getElementById('efw-result').innerHTML =
+        '<div class="result-box"><h3>エラー</h3><p style="color:var(--danger)">APTDとTTDを入力してください。</p></div>';
+      return;
+    }
+    const aptd = aptdMm / 10;
+    const ttd = ttdMm / 10;
+    efw = 1.07 * Math.pow(bpd, 3) + 3.42 * aptd * ttd * fl;
+    formulaStr = '② APTD・TTD式';
+    params = `BPD ${bpd.toFixed(1)}cm × APTD ${aptd.toFixed(1)}cm × TTD ${ttd.toFixed(1)}cm × FL ${fl.toFixed(1)}cm`;
+  }
+
+  const efwRounded = Math.round(efw);
+  const efwKg = (efw / 1000).toFixed(2);
+
+  // GA percentile
+  const gaWeeks = parseInt(document.getElementById('efw-ga-weeks').value || '0', 10);
+  const gaDays = parseInt(document.getElementById('efw-ga-days').value || '0', 10);
+  let gaHtml = '';
+  if (gaWeeks >= 18 && gaWeeks <= 42 && efwRef50[gaWeeks]) {
+    const ref = efwRef50[gaWeeks];
+    const sd = efwRefSD[gaWeeks];
+    const zScore = (efw - ref) / sd;
+    const low10 = Math.round(ref - 1.28 * sd);
+    const high90 = Math.round(ref + 1.28 * sd);
+    let evalBadge, evalText;
+    if (zScore < -1.5) {
+      evalBadge = 'badge-danger'; evalText = 'FGR疑い（-1.5SD未満）';
+    } else if (zScore < -1.28) {
+      evalBadge = 'badge-warning'; evalText = '10パーセンタイル未満';
+    } else if (zScore > 1.5) {
+      evalBadge = 'badge-warning'; evalText = 'LGA疑い（+1.5SD超）';
+    } else {
+      evalBadge = 'badge-success'; evalText = 'AFD（基準範囲内）';
+    }
+    gaHtml = `
+      <div class="result-box" style="margin-top:4px">
+        <h3>妊娠${gaWeeks}週${gaDays}日の基準との比較</h3>
+        <div class="result-row">
+          <span class="result-label">評価</span>
+          <span class="result-value"><span class="badge ${evalBadge}">${evalText}</span></span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">50パーセンタイル</span>
+          <span class="result-value">${ref} g</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">基準範囲（10〜90%ile）</span>
+          <span class="result-value">${low10}〜${high90} g</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">zスコア</span>
+          <span class="result-value">${zScore >= 0 ? '+' : ''}${zScore.toFixed(2)} SD</span>
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('efw-result').innerHTML = `
+    <div class="result-box">
+      <h3>推定胎児体重</h3>
+      <div style="text-align:center;padding:12px 0">
+        <div style="font:700 40px/1.2 var(--font-body);color:var(--accent);font-variant-numeric:tabular-nums">${efwRounded} <span style="font-size:18px;font-weight:500">g</span></div>
+        <div style="font-size:15px;color:var(--text-secondary);margin-top:4px">${efwKg} kg</div>
+      </div>
+      <div class="result-row">
+        <span class="result-label">使用計算式</span>
+        <span class="result-value" style="font-size:13px;font-weight:500">${formulaStr}</span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">パラメータ（cm換算）</span>
+        <span class="result-value" style="font-size:12px;font-weight:500">${params}</span>
+      </div>
+    </div>
+    ${gaHtml}`;
+}
+</script>
+</body>
+</html>
